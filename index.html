@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>ThriftMarketo - Toko Pakaian Thrift Premium & Live Editor</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts - Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        marketo: {
+                            red: '#D11F36',
+                            redHover: '#B0162A',
+                            dark: '#1E1E1E',
+                            lightBg: '#FFF5F6',
+                            grayText: '#777777',
+                            border: '#EBEBEB'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Desain brush-stroke abstrak merah khas di belakang sepatu/jaket dari IMG_20260624_212518.jpg */
+        .brush-bg {
+            background: radial-gradient(circle at center, rgba(209, 31, 54, 0.15) 0%, rgba(255,255,255,0) 70%);
+        }
+        .brush-stroke-accent {
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            background: linear-gradient(135deg, #D11F36 0%, #FF5A70 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            letter-spacing: -2px;
+            transform: rotate(-3deg);
+        }
+        
+        /* Indikator Elemen yang Bisa Diedit Saat Mode Edit Aktif */
+        .edit-active [contenteditable="true"] {
+            outline: 2px dashed #D11F36 !important;
+            outline-offset: 4px;
+            background-color: rgba(209, 31, 54, 0.05);
+            cursor: text;
+        }
+        .edit-active [contenteditable="true"]:hover {
+            background-color: rgba(209, 31, 54, 0.1);
+        }
+        
+        /* Overlay Ganti Foto */
+        .image-edit-overlay {
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+        .edit-active .image-container:hover .image-edit-overlay {
+            opacity: 1;
+        }
+
+        /* Optimalisasi interaksi sentuhan pada tombol HP */
+        button, a, [role="button"] {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-white text-marketo-dark font-sans overflow-x-hidden transition-all duration-300">
+
+    <!-- PANEL KONTROL ADMIN (Didesain ulang agar sangat ramah layar sentuh mobile & aman) -->
+    <div class="w-full bg-slate-900 text-white py-3 px-4 border-b-4 border-marketo-red sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></span>
+                <span class="text-xs font-bold tracking-wide uppercase text-gray-200">
+                    🛠️ Panel Kustomisasi Konten & Foto
+                </span>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 w-full sm:w-auto">
+                <button id="btn-toggle-edit" onclick="toggleEditMode()" class="bg-marketo-red hover:bg-marketo-redHover active:scale-95 text-white text-[11px] font-black px-4 py-2.5 rounded-lg flex items-center gap-2 transition-all duration-150 shadow-md">
+                    <i id="edit-toggle-icon" class="fa-solid fa-toggle-off text-sm"></i>
+                    <span id="edit-toggle-text">AKTIFKAN MODE EDIT KLIK</span>
+                </button>
+                <button onclick="resetDefaultAll()" class="bg-gray-700 hover:bg-gray-600 active:scale-95 text-white text-[11px] font-bold px-3 py-2.5 rounded-lg transition-all duration-150">
+                    <i class="fa-solid fa-arrow-rotate-left mr-1"></i> Reset Web ke Awal
+                </button>
+            </div>
+        </div>
+        <div id="edit-helper-banner" class="hidden text-center text-[10px] text-red-300 font-semibold mt-2 animate-bounce">
+            💡 Mode Edit Aktif! Silakan sentuh langsung pada tulisan/artikel untuk menggantinya, atau sentuh FOTO produk untuk menggantinya!
+        </div>
+    </div>
+
+    <header class="w-full text-[11px] text-marketo-grayText border-b border-marketo-border bg-white py-2.5 px-4 md:px-8">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-2">
+            <div class="flex flex-wrap justify-center md:justify-start gap-3 md:gap-6 items-center text-center">
+                <span class="flex items-center gap-1">
+                    <i class="fa-solid fa-truck text-marketo-red"></i> 
+                    <span>Free Delivery <span class="text-marketo-dark font-semibold">di atas Rp 100k</span></span>
+                </span>
+                <span class="flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-left text-marketo-red"></i> 
+                    <span>30 Hari Retur <span class="text-marketo-dark font-semibold">Garansi Ukuran</span></span>
+                </span>
+                <span class="flex items-center gap-1">
+                    <i class="fa-solid fa-lock text-marketo-red"></i> 
+                    <span>Sistem Aman <span class="text-marketo-dark font-semibold">100% Terpercaya</span></span>
+                </span>
+            </div>
+            <div class="flex items-center justify-center gap-1.5 mt-1 md:mt-0">
+                <i class="fa-solid fa-headset text-marketo-red"></i>
+                <span>Butuh Bantuan? <a href="https://wa.me/6289520146137" target="_blank" class="font-bold text-marketo-dark hover:text-marketo-red transition">+62 895 2014 6137</a></span>
+            </div>
+        </div>
+    </header>
+
+    <div class="w-full bg-white py-4 px-4 md:px-8 border-b border-marketo-border">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            
+            <!-- Logo Brand & Mobile Toggle -->
+            <div class="flex items-center justify-between w-full md:w-auto">
+                <a href="#" class="flex items-center gap-2 text-xl md:text-2xl font-extrabold tracking-tight text-marketo-dark">
+                    <span class="bg-marketo-red text-white p-2 rounded-xl flex items-center justify-center shadow-lg shadow-red-200">
+                        <i class="fa-solid fa-shirt text-sm md:text-base"></i>
+                    </span>
+                    <span>Thrift<span class="text-marketo-red">Marketo.</span></span>
+                </a>
+                
+                <!-- Utilities on Mobile -->
+                <div class="flex items-center gap-2 md:hidden">
+                    <button onclick="toggleCart()" class="relative p-2.5 text-marketo-dark active:scale-90 transition">
+                        <i class="fa-solid fa-bag-shopping text-xl"></i>
+                        <span id="cart-badge-mobile" class="absolute top-1.5 right-1.5 bg-marketo-red text-white text-[9px] w-4.5 h-4.5 rounded-full flex items-center justify-center font-bold">0</span>
+                    </button>
+                    <button onclick="toggleMobileMenu()" class="p-2.5 text-marketo-dark active:scale-90 transition" aria-label="Menu">
+                        <i class="fa-solid fa-bars text-xl"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search Area -->
+            <div class="w-full md:max-w-2xl flex items-center border-2 border-marketo-dark rounded-lg overflow-hidden h-11 md:h-12">
+                <input type="text" id="search-input" oninput="filterProducts()" placeholder="Cari baju thrift, jaket, kaos, brand..." class="w-full px-3 text-xs md:text-sm focus:outline-none text-marketo-dark">
+                <select id="search-category" onchange="filterProducts()" class="hidden sm:block border-l border-marketo-border px-3 bg-white text-xs md:text-sm text-marketo-grayText focus:outline-none cursor-pointer">
+                    <option value="All">Semua Kategori</option>
+                    <option value="Outerwear">Outerwear</option>
+                    <option value="T-Shirt">T-Shirt & Tops</option>
+                    <option value="Pants">Pants</option>
+                    <option value="Footwear">Sepatu & Sneakers</option>
+                    <option value="Accessories">Aksesoris</option>
+                </select>
+                <button onclick="filterProducts()" class="bg-marketo-red hover:bg-marketo-redHover active:scale-95 text-white px-5 h-full transition duration-150 flex items-center justify-center">
+                    <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Right Utilities Desktop -->
+            <div class="hidden md:flex items-center gap-4">
+                <!-- Add Product Button -->
+                <button onclick="toggleAdminPanel()" class="flex items-center gap-2 border border-dashed border-marketo-red text-marketo-red hover:bg-marketo-lightBg px-4 py-2.5 rounded-lg text-xs font-semibold transition active:scale-95">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Unggah Produk Baru</span>
+                </button>
+
+                <!-- Cart Button -->
+                <button onclick="toggleCart()" class="flex items-center gap-3 bg-marketo-lightBg hover:bg-red-100 p-2 rounded-full px-4 transition duration-200">
+                    <div class="relative">
+                        <i class="fa-solid fa-bag-shopping text-marketo-red text-lg"></i>
+                        <span id="cart-badge" class="absolute -top-1.5 -right-1.5 bg-marketo-red text-white text-[9px] w-4.5 h-4.5 rounded-full flex items-center justify-center font-bold">0</span>
+                    </div>
+                    <div class="text-left text-xs">
+                        <span class="text-marketo-grayText block text-[10px] leading-tight">Keranjang</span>
+                        <span id="cart-total-preview" class="font-bold text-marketo-dark">Rp 0</span>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Desktop Navigation -->
+    <nav class="w-full bg-white border-b border-marketo-border sticky top-14 sm:top-16 md:top-20 z-40 shadow-sm hidden md:block">
+        <div class="max-w-7xl mx-auto flex items-center justify-between px-4 md:px-8">
+            <div class="flex items-center gap-1">
+                <!-- All Categories Dropdown button -->
+                <div class="relative group">
+                    <button class="bg-marketo-dark text-white font-bold text-xs px-5 py-4 flex items-center gap-2.5 transition hover:bg-black">
+                        <i class="fa-solid fa-bars-staggered"></i>
+                        <span>SEMUA KATEGORI</span>
+                        <i class="fa-solid fa-chevron-down text-[9px]"></i>
+                    </button>
+                    <!-- Categories dropdown list -->
+                    <div class="absolute left-0 top-full w-60 bg-white shadow-xl border border-marketo-border py-1.5 rounded-b-lg hidden group-hover:block z-50">
+                        <a href="javascript:void(0)" onclick="setCategoryFilter('All')" class="px-4 py-2.5 hover:bg-marketo-lightBg text-xs font-semibold text-marketo-dark flex items-center gap-2.5 transition">
+                            <i class="fa-solid fa-layer-group text-marketo-red w-4"></i> Semua Produk
+                        </a>
+                        <a href="javascript:void(0)" onclick="setCategoryFilter('Outerwear')" class="px-4 py-2.5 hover:bg-marketo-lightBg text-xs font-semibold text-marketo-dark flex items-center gap-2.5 transition">
+                            <i class="fa-solid fa-shirt text-marketo-red w-4"></i> Outerwear Thrift
+                        </a>
+                        <a href="javascript:void(0)" onclick="setCategoryFilter('T-Shirt')" class="px-4 py-2.5 hover:bg-marketo-lightBg text-xs font-semibold text-marketo-dark flex items-center gap-2.5 transition">
+                            <i class="fa-solid fa-vest text-marketo-red w-4"></i> Kaos / Vintage Tees
+                        </a>
+                        <a href="javascript:void(0)" onclick="setCategoryFilter('Pants')" class="px-4 py-2.5 hover:bg-marketo-lightBg text-xs font-semibold text-marketo-dark flex items-center gap-2.5 transition">
+                            <i class="fa-solid fa-ring text-marketo-red w-4"></i> Celana & Denim
+                        </a>
+                        <a href="javascript:void(0)" onclick="setCategoryFilter('Footwear')" class="px-4 py-2.5 hover:bg-marketo-lightBg text-xs font-semibold text-marketo-dark flex items-center gap-2.5 transition">
+                            <i class="fa-solid fa-shoe-prints text-marketo-red w-4"></i> Sepatu & Sneakers
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Navigation Links -->
+                <div class="flex items-center gap-6 ml-6 text-xs font-bold text-marketo-dark tracking-wide">
+                    <a href="#" class="text-marketo-red hover:text-marketo-red transition py-4 border-b-2 border-marketo-red">HOME</a>
+                    <a href="#katalog" class="hover:text-marketo-red transition py-4">KATALOG THRIFT</a>
+                    <a href="#tentang-kami" class="hover:text-marketo-red transition py-4">TENTANG KAMI</a>
+                    <a href="javascript:void(0)" onclick="toggleAdminPanel()" class="hover:text-marketo-red transition py-4 flex items-center gap-1 text-blue-600">
+                        <i class="fa-solid fa-gear"></i> INPUT PRODUK MANUAL
+                    </a>
+                </div>
+            </div>
+
+            <!-- Social Media Handles / Quick Promo -->
+            <div class="text-xs font-bold text-marketo-red flex items-center gap-2">
+                <span class="animate-pulse bg-marketo-red text-white text-[9px] uppercase font-extrabold px-1.5 py-0.5 rounded-full">Hot</span>
+                <span>Diskon Akhir Pekan S/D 70%!</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Mobile Navigation Menu Dropdown (Ditingkatkan fungsionalitas ketukan & desainnya) -->
+    <div id="mobile-menu" class="hidden bg-white border-b border-marketo-border px-5 py-4 flex flex-col gap-3.5 md:hidden shadow-inner">
+        <a href="#" onclick="toggleMobileMenu()" class="text-marketo-red font-bold text-sm py-2">HOME</a>
+        <a href="#katalog" onclick="toggleMobileMenu()" class="text-marketo-dark hover:text-marketo-red font-bold text-sm py-2 border-t border-gray-100">KATALOG THRIFT</a>
+        <a href="#tentang-kami" onclick="toggleMobileMenu()" class="text-marketo-dark hover:text-marketo-red font-bold text-sm py-2 border-t border-gray-100">TENTANG KAMI</a>
+        <button onclick="toggleAdminPanel(); toggleMobileMenu();" class="flex items-center justify-center gap-2 bg-marketo-dark text-white py-3 rounded-lg text-sm font-bold transition active:scale-95 w-full mt-2">
+            <i class="fa-solid fa-cloud-arrow-up text-sm"></i>
+            <span>Unggah Produk Baru</span>
+        </button>
+    </div>
+
+    <!-- Hero Banner Section -->
+    <section class="w-full bg-[#FFF3F4] py-8 md:py-16 px-4 md:px-8 relative overflow-hidden">
+        <!-- Abstract brush-stroke style circles in background -->
+        <div class="absolute inset-0 brush-bg opacity-70 pointer-events-none"></div>
+        <div class="absolute -right-16 top-0 w-80 h-80 bg-red-100 rounded-full blur-3xl opacity-50 pointer-events-none"></div>
+
+        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 items-center gap-6 relative z-10">
+            <!-- Left Promo Details -->
+            <div class="lg:col-span-6 text-left space-y-3.5 md:space-y-5">
+                <!-- EDITABLE HERO BADGE -->
+                <span id="txt-hero-badge" data-key="hero_badge" contenteditable="false" onblur="saveCustomText('hero_badge', this.innerText)" class="inline-block bg-marketo-red text-white font-extrabold text-[10px] md:text-xs tracking-widest px-2.5 py-1 rounded-full uppercase outline-none">
+                    NEW ARRIVAL VINTAGE
+                </span>
+                
+                <!-- EDITABLE HERO TITLE -->
+                <h1 id="txt-hero-title" data-key="hero_title" contenteditable="false" onblur="saveCustomText('hero_title', this.innerHTML)" class="text-3xl sm:text-4xl md:text-5xl font-black text-marketo-dark leading-tight tracking-tight outline-none">
+                    Thrift Premium <br>
+                    <span class="text-marketo-red">Adidas Vintage</span>
+                </h1>
+                
+                <!-- EDITABLE HERO DESCRIPTION -->
+                <p id="txt-hero-desc" data-key="hero_desc" contenteditable="false" onblur="saveCustomText('hero_desc', this.innerText)" class="text-marketo-grayText text-xs sm:text-sm md:text-base max-w-lg leading-relaxed outline-none">
+                    Dapatkan pakaian vintage eksklusif dari berbagai brand dunia. Diperiksa teliti dengan sanitasi 100% higienis, siap pakai, dan sangat terbatas!
+                </p>
+                
+                <div class="flex flex-wrap items-center gap-3 pt-1">
+                    <a href="#katalog" class="bg-marketo-red hover:bg-marketo-redHover active:scale-95 text-white px-6 py-3 rounded-lg text-xs md:text-sm font-bold shadow-lg shadow-red-200 transition duration-150 flex items-center gap-2">
+                        <span>EXPLORE COLLECTION</span>
+                        <i class="fa-solid fa-arrow-right-long"></i>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Right Visual Graphic -->
+            <div class="lg:col-span-6 relative flex items-center justify-center py-6 lg:py-0">
+                <!-- Large background texts -->
+                <div id="txt-hero-bg-text" data-key="hero_bg_text" contenteditable="false" onblur="saveCustomText('hero_bg_text', this.innerText)" class="absolute select-none pointer-events-none text-[80px] sm:text-[120px] md:text-[160px] font-black brush-stroke-accent opacity-25">
+                    THRIFT
+                </div>
+                
+                <!-- Floating Shoe Image/Graphic -->
+                <div class="relative w-64 sm:w-80 md:w-[400px] transform hover:scale-105 transition-all duration-300 image-container">
+                    <img id="img-hero" src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&q=80&w=600" 
+                         alt="Adidas Campus Thrift" 
+                         class="w-full h-auto object-contain drop-shadow-[0_20px_30px_rgba(209,31,54,0.35)] transition cursor-pointer"
+                         onerror="this.src='https://placehold.co/600x400/D11F36/FFF?text=Premium+Adidas+Campus'">
+                    
+                    <!-- Overlay Button to Edit Image -->
+                    <div class="image-edit-overlay absolute inset-0 bg-black/60 flex flex-col items-center justify-center gap-1.5 rounded-xl cursor-pointer" onclick="openImageEditModal('img-hero')">
+                        <span class="bg-marketo-red text-white p-2.5 rounded-full text-base shadow-lg"><i class="fa-solid fa-camera"></i></span>
+                        <span class="text-white font-extrabold text-xs tracking-wide">📷 Ganti Foto Utama</span>
+                    </div>
+
+                    <!-- Floating price badge -->
+                    <div class="absolute bottom-6 right-6 bg-marketo-red text-white font-extrabold w-16 h-16 rounded-full flex flex-col items-center justify-center shadow-lg shadow-red-400/50 border-4 border-white animate-bounce z-10">
+                        <span class="text-[9px] leading-none">CUMA</span>
+                        <span id="txt-hero-price" data-key="hero_price" contenteditable="false" onblur="saveCustomText('hero_price', this.innerText)" class="text-xs outline-none">Rp. 200.000</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Core Features Bar -->
+    <section class="max-w-7xl mx-auto py-6 px-4 md:px-8 border-b border-marketo-border">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4 text-center">
+            <div class="p-3 flex flex-col items-center gap-1.5">
+                <div class="w-10 h-10 rounded-full bg-marketo-lightBg text-marketo-red flex items-center justify-center text-base shadow-sm">
+                    <i class="fa-solid fa-truck-fast"></i>
+                </div>
+                <h4 id="txt-f1-title" data-key="f1_title" contenteditable="false" onblur="saveCustomText('f1_title', this.innerText)" class="font-bold text-[11px] md:text-xs text-marketo-dark outline-none">Free Delivery</h4>
+                <p id="txt-f1-sub" data-key="f1_sub" contenteditable="false" onblur="saveCustomText('f1_sub', this.innerText)" class="text-[10px] text-marketo-grayText outline-none">Mulai Rp 100k</p>
+            </div>
+            <div class="p-3 flex flex-col items-center gap-1.5">
+                <div class="w-10 h-10 rounded-full bg-marketo-lightBg text-marketo-red flex items-center justify-center text-base shadow-sm">
+                    <i class="fa-regular fa-face-smile"></i>
+                </div>
+                <h4 id="txt-f2-title" data-key="f2_title" contenteditable="false" onblur="saveCustomText('f2_title', this.innerText)" class="font-bold text-[11px] md:text-xs text-marketo-dark outline-none">99% Feedback</h4>
+                <p id="txt-f2-sub" data-key="f2_sub" contenteditable="false" onblur="saveCustomText('f2_sub', this.innerText)" class="text-[10px] text-marketo-grayText outline-none">Pelanggan Puas</p>
+            </div>
+            <div class="p-3 flex flex-col items-center gap-1.5">
+                <div class="w-10 h-10 rounded-full bg-marketo-lightBg text-marketo-red flex items-center justify-center text-base shadow-sm">
+                    <i class="fa-solid fa-arrows-spin"></i>
+                </div>
+                <h4 id="txt-f3-title" data-key="f3_title" contenteditable="false" onblur="saveCustomText('f3_title', this.innerText)" class="font-bold text-[11px] md:text-xs text-marketo-dark outline-none">30 Days Return</h4>
+                <p id="txt-f3-sub" data-key="f3_sub" contenteditable="false" onblur="saveCustomText('f3_sub', this.innerText)" class="text-[10px] text-marketo-grayText outline-none">Garansi Ukuran</p>
+            </div>
+            <div class="p-3 flex flex-col items-center gap-1.5">
+                <div class="w-10 h-10 rounded-full bg-marketo-lightBg text-marketo-red flex items-center justify-center text-base shadow-sm">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <h4 id="txt-f4-title" data-key="f4_title" contenteditable="false" onblur="saveCustomText('f4_title', this.innerText)" class="font-bold text-[11px] md:text-xs text-marketo-dark outline-none">Secure Payment</h4>
+                <p id="txt-f4-sub" data-key="f4_sub" contenteditable="false" onblur="saveCustomText('f4_sub', this.innerText)" class="text-[10px] text-marketo-grayText outline-none">100% Aman</p>
+            </div>
+            <div class="p-3 flex flex-col items-center gap-1.5 col-span-2 md:col-span-1">
+                <div class="w-10 h-10 rounded-full bg-marketo-lightBg text-marketo-red flex items-center justify-center text-base shadow-sm">
+                    <i class="fa-solid fa-phone-volume"></i>
+                </div>
+                <h4 id="txt-f5-title" data-key="f5_title" contenteditable="false" onblur="saveCustomText('f5_title', this.innerText)" class="font-bold text-[11px] md:text-xs text-marketo-dark outline-none">24/7 Fast Support</h4>
+                <p id="txt-f5-sub" data-key="f5_sub" contenteditable="false" onblur="saveCustomText('f5_sub', this.innerText)" class="text-[10px] text-marketo-grayText outline-none">Admin Responsif</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Side-by-Side Promos Section -->
+    <section class="max-w-7xl mx-auto py-8 px-4 md:px-8">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Promo 1 -->
+            <div class="bg-gradient-to-r from-red-50 to-rose-100 rounded-2xl p-5 sm:p-6 flex flex-row items-center justify-between shadow-sm relative overflow-hidden group">
+                <div class="space-y-2.5 z-10 w-2/3">
+                    <span id="txt-promo1-badge" data-key="promo1_badge" contenteditable="false" onblur="saveCustomText('promo1_badge', this.innerText)" class="text-[10px] font-bold text-marketo-red tracking-wider outline-none">CREWNECK SEASON</span>
+                    <h3 id="txt-promo1-title" data-key="promo1_title" contenteditable="false" onblur="saveCustomText('promo1_title', this.innerText)" class="text-lg sm:text-xl font-black text-marketo-dark outline-none">The Ultimate Thrift</h3>
+                    <p id="txt-promo1-desc" data-key="promo1_desc" contenteditable="false" onblur="saveCustomText('promo1_desc', this.innerText)" class="text-marketo-grayText text-[11px] leading-relaxed max-w-[180px] outline-none">Semua Brand Retro Tersedia disini.</p>
+                    <div id="txt-promo1-price" data-key="promo1_price" contenteditable="false" onblur="saveCustomText('promo1_price', this.innerText)" class="text-marketo-red font-extrabold text-base outline-none">Rp 125.000</div>
+                    <a href="#katalog" class="inline-block bg-marketo-dark hover:bg-black text-[10px] font-bold px-3.5 py-1.5 rounded-md transition uppercase">BELI SEKARANG</a>
+                </div>
+                <div class="w-1/3 flex justify-end relative image-container">
+                    <img id="img-promo1" src="https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&q=80&w=200" 
+                         alt="Crewneck Vintage" 
+                         class="h-28 sm:h-36 w-auto object-contain transform group-hover:scale-105 transition duration-300 drop-shadow-md rounded-lg"
+                         onerror="this.src='https://placehold.co/150x150/fca5a5/FFF?text=Crewneck'">
+                    
+                    <div class="image-edit-overlay absolute inset-0 bg-black/60 flex items-center justify-center rounded-lg cursor-pointer" onclick="openImageEditModal('img-promo1')">
+                        <span class="bg-marketo-red text-white p-2 rounded-full text-xs shadow-md"><i class="fa-solid fa-camera"></i> Ganti</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Promo 2 -->
+            <div class="bg-gradient-to-r from-stone-100 to-amber-100 rounded-2xl p-5 sm:p-6 flex flex-row items-center justify-between shadow-sm relative overflow-hidden group">
+                <div class="space-y-2.5 z-10 w-2/3">
+                    <span id="txt-promo2-badge" data-key="promo2_badge" contenteditable="false" onblur="saveCustomText('promo2_badge', this.innerText)" class="text-[10px] font-bold text-amber-600 tracking-wider outline-none">SNEAKERS MANIA</span>
+                    <h3 id="txt-promo2-title" data-key="promo2_title" contenteditable="false" onblur="saveCustomText('promo2_title', this.innerText)" class="text-lg sm:text-xl font-black text-marketo-dark outline-none">Vintage Roadstars</h3>
+                    <p id="txt-promo2-desc" data-key="promo2_desc" contenteditable="false" onblur="saveCustomText('promo2_desc', this.innerText)" class="text-marketo-grayText text-[11px] leading-relaxed max-w-[180px] outline-none">Adidas, Nike, Puma pilihan terbaik.</p>
+                    <div id="txt-promo2-price" data-key="promo2_price" contenteditable="false" onblur="saveCustomText('promo2_price', this.innerText)" class="text-marketo-red font-extrabold text-base outline-none">Rp 185.000</div>
+                    <a href="#katalog" class="inline-block bg-marketo-dark hover:bg-black text-[10px] font-bold px-3.5 py-1.5 rounded-md transition uppercase">BELI SEKARANG</a>
+                </div>
+                <div class="w-1/3 flex justify-end relative image-container">
+                    <img id="img-promo2" src="https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?auto=format&fit=crop&q=80&w=200" 
+                         alt="Vintage Sneakers" 
+                         class="h-28 sm:h-36 w-auto object-contain transform group-hover:scale-105 transition duration-300 drop-shadow-md"
+                         onerror="this.src='https://placehold.co/150x150/fef08a/FFF?text=Sneakers'">
+                    
+                    <div class="image-edit-overlay absolute inset-0 bg-black/60 flex items-center justify-center rounded-lg cursor-pointer" onclick="openImageEditModal('img-promo2')">
+                        <span class="bg-marketo-red text-white p-2 rounded-full text-xs shadow-md"><i class="fa-solid fa-camera"></i> Ganti</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Product Section -->
+    <section id="katalog" class="max-w-7xl mx-auto py-8 px-4 md:px-8 bg-gray-50/50 rounded-2xl my-4">
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center border-b border-marketo-border pb-5 mb-6 gap-4">
+            <div>
+                <h2 class="text-xl sm:text-2xl font-black text-marketo-dark flex items-center gap-2">
+                    <span class="w-2 h-5 bg-marketo-red rounded-full inline-block"></span>
+                    <span id="txt-catalog-title" data-key="catalog_title" contenteditable="false" onblur="saveCustomText('catalog_title', this.innerText)" class="outline-none">Most Popular Products</span>
+                </h2>
+                <p id="txt-catalog-sub" data-key="catalog_sub" contenteditable="false" onblur="saveCustomText('catalog_sub', this.innerText)" class="text-marketo-grayText text-xs mt-0.5 outline-none">Stok pakaian thrift premium eksklusif. Satu produk hanya tersedia satu ukuran!</p>
+            </div>
+            
+            <!-- Quick Category Tabs -->
+            <div class="flex flex-wrap gap-1.5 w-full lg:w-auto">
+                <button onclick="setCategoryFilter('All')" class="category-tab active bg-marketo-red text-white text-[11px] font-bold px-3.5 py-1.5 rounded-full transition shadow-sm">All</button>
+                <button onclick="setCategoryFilter('Outerwear')" class="category-tab bg-white text-marketo-dark border border-marketo-border hover:bg-marketo-lightBg text-[11px] font-bold px-3.5 py-1.5 rounded-full transition">Outerwear</button>
+                <button onclick="setCategoryFilter('T-Shirt')" class="category-tab bg-white text-marketo-dark border border-marketo-border hover:bg-marketo-lightBg text-[11px] font-bold px-3.5 py-1.5 rounded-full transition">T-Shirt</button>
+                <button onclick="setCategoryFilter('Pants')" class="category-tab bg-white text-marketo-dark border border-marketo-border hover:bg-marketo-lightBg text-[11px] font-bold px-3.5 py-1.5 rounded-full transition">Pants</button>
+                <button onclick="setCategoryFilter('Footwear')" class="category-tab bg-white text-marketo-dark border border-marketo-border hover:bg-marketo-lightBg text-[11px] font-bold px-3.5 py-1.5 rounded-full transition">Footwear</button>
+            </div>
+        </div>
+
+        <!-- Dynamic Product Catalog Grid -->
+        <div id="product-grid" class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
+            <!-- Rendered by JS -->
+        </div>
+
+        <!-- Empty state warning -->
+        <div id="empty-state" class="hidden text-center py-16">
+            <div class="w-16 h-16 bg-marketo-lightBg rounded-full flex items-center justify-center mx-auto mb-3 text-marketo-red text-xl">
+                <i class="fa-solid fa-hourglass-empty"></i>
+            </div>
+            <h3 class="font-bold text-base text-marketo-dark">Produk tidak ditemukan</h3>
+            <p class="text-marketo-grayText text-xs mt-1">Coba gunakan kata kunci pencarian atau filter kategori lainnya.</p>
+        </div>
+    </section>
+
+    <!-- Manual Upload Admin Panel -->
+    <div id="admin-panel" class="hidden max-w-7xl mx-auto my-8 p-5 md:p-8 bg-white border-2 border-dashed border-marketo-red rounded-2xl relative shadow-xl">
+        <button onclick="toggleAdminPanel()" class="absolute top-4 right-4 bg-gray-100 hover:bg-gray-200 text-marketo-dark p-2 rounded-full transition" aria-label="Tutup">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        
+        <div class="mb-5">
+            <h2 class="text-lg sm:text-xl font-extrabold text-marketo-dark flex items-center gap-2">
+                <i class="fa-solid fa-cloud-arrow-up text-marketo-red"></i>
+                <span>Unggah Produk Secara Manual</span>
+            </h2>
+            <p class="text-xs text-marketo-grayText mt-1">Gunakan formulir ini jika Anda ingin mengunggah produk baru dengan memasukkan data secara lengkap dari awal.</p>
+        </div>
+
+        <form id="upload-form" onsubmit="handleProductUpload(event)" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <!-- Kolom Kiri: Form Input -->
+            <div class="md:col-span-2 space-y-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-marketo-dark mb-1 uppercase">Nama Pakaian / Sepatu <span class="text-marketo-red">*</span></label>
+                        <input type="text" id="upload-name" required placeholder="Contoh: Jaket Varsity Vintage Champion" class="w-full border border-marketo-border p-2.5 rounded-lg text-xs focus:ring-1 focus:ring-marketo-red outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-marketo-dark mb-1 uppercase">Brand / Merek <span class="text-marketo-red">*</span></label>
+                        <input type="text" id="upload-brand" required placeholder="Contoh: Champion, Nike, Adidas, Dickies" class="w-full border border-marketo-border p-2.5 rounded-lg text-xs focus:ring-1 focus:ring-marketo-red outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-marketo-dark mb-1 uppercase">Kategori <span class="text-marketo-red">*</span></label>
+                        <select id="upload-category" required class="w-full border border-marketo-border p-2.5 rounded-lg text-xs bg-white focus:ring-1 focus:ring-marketo-red outline-none">
+                            <option value="Outerwear">Outerwear</option>
+                            <option value="T-Shirt">T-Shirt & Tops</option>
+                            <option value="Pants">Pants</option>
+                            <option value="Footwear">Sepatu & Sneakers</option>
+                            <option value="Accessories">Aksesoris</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-marketo-dark mb-1 uppercase">Kondisi / Nilai <span class="text-marketo-red">*</span></label>
+                        <select id="upload-condition" required class="w-full border border-marketo-border p-2.5 rounded-lg text-xs bg-white focus:ring-1 focus:ring-marketo-red outline-none">
+                            <option value="Like New (9.5/10)">Like New (9.5/10)</option>
+                            <option value="Sangat Bagus (9/10)">Sangat Bagus (9/10)</option>
+                            <option value="Bagus (8/10)">Bagus (8/10)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-marketo-dark mb-1 uppercase">Ukuran (Size) <span class="text-marketo-red">*</span></label>
+                        <input type="text" id="upload-size" required placeholder="Contoh: L (P 70 x L 58)" class="w-full border border-marketo-border p-2.5 rounded-lg text-xs focus:ring-1 focus:ring-marketo-red outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-marketo-dark mb-1 uppercase">Harga Jual (Rp) <span class="text-marketo-red">*</span></label>
+                        <input type="number" id="upload-price" required placeholder="Contoh: 120000" class="w-full border border-marketo-border p-2.5 rounded-lg text-xs focus:ring-1 focus:ring-marketo-red outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-marketo-dark mb-1 uppercase">Harga Coret / Asli Rp (Opsional)</label>
+                        <input type="number" id="upload-original-price" placeholder="Contoh: 450000" class="w-full border border-marketo-border p-2.5 rounded-lg text-xs focus:ring-1 focus:ring-marketo-red outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kolom Kanan: Input Gambar/Foto & Aksi -->
+            <div class="space-y-3.5 bg-gray-50 p-4 rounded-xl border border-marketo-border">
+                <div>
+                    <label class="block text-[11px] font-bold text-marketo-dark mb-1 uppercase">Foto Produk</label>
+                    <div class="mb-2">
+                        <label class="block text-[10px] text-marketo-grayText mb-1">Pilihan A: Upload File Foto:</label>
+                        <input type="file" id="upload-image-file" accept="image/*" onchange="previewImageFile(event)" class="w-full text-xs text-gray-500 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-marketo-lightBg file:text-marketo-red hover:file:bg-red-100">
+                    </div>
+                    <div class="text-center text-[10px] text-marketo-grayText my-1.5">-- ATAU --</div>
+                    <div>
+                        <label class="block text-[10px] text-marketo-grayText mb-1">Pilihan B: Tempel Link URL Foto:</label>
+                        <input type="url" id="upload-image-url" placeholder="https://images.unsplash.com/..." class="w-full border border-marketo-border p-2 rounded-lg text-xs focus:ring-1 focus:ring-marketo-red outline-none">
+                    </div>
+                </div>
+
+                <!-- Preview Area -->
+                <div class="border border-dashed border-marketo-border bg-white h-20 rounded-lg flex items-center justify-center overflow-hidden">
+                    <img id="upload-preview" src="" alt="Preview Foto" class="hidden h-full w-full object-contain">
+                    <span id="upload-preview-placeholder" class="text-[11px] text-marketo-grayText"><i class="fa-solid fa-image text-sm mr-1"></i> Preview Foto</span>
+                </div>
+
+                <div class="pt-1">
+                    <button type="submit" class="w-full bg-marketo-red hover:bg-marketo-redHover text-white text-xs font-bold py-2.5 rounded-lg shadow-md transition duration-150 active:scale-95">
+                        <i class="fa-solid fa-circle-check mr-1"></i> Simpan ke Katalog
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- MODAL POPUP UNTUK MENGGANTI FOTO SECARA LANGSUNG -->
+    <div id="image-edit-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-5 relative shadow-2xl">
+            <button onclick="closeImageEditModal()" class="absolute top-3.5 right-3.5 text-gray-400 hover:text-marketo-dark p-1" aria-label="Tutup">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <h3 class="text-base font-black text-marketo-dark mb-3.5 flex items-center gap-2">
+                <i class="fa-solid fa-image text-marketo-red"></i>
+                <span>Ganti Gambar Elemen</span>
+            </h3>
+
+            <div class="space-y-3.5">
+                <div>
+                    <label class="block text-[10px] font-bold text-marketo-dark mb-1 uppercase">Pilihan 1: Unggah dari Perangkat Anda</label>
+                    <input type="file" id="modal-image-file" accept="image/*" onchange="previewModalImage(event)" class="w-full text-xs text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-marketo-lightBg file:text-marketo-red hover:file:bg-red-100">
+                </div>
+
+                <div class="text-center text-[10px] font-bold text-marketo-grayText">-- ATAU --</div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-marketo-dark mb-1 uppercase">Pilihan 2: Tempel Link URL Foto Web</label>
+                    <input type="url" id="modal-image-url" placeholder="https://images.unsplash.com/your-photo" class="w-full border border-marketo-border p-2 rounded-lg text-xs focus:outline-none focus:border-marketo-red">
+                </div>
+
+                <!-- Preview Area -->
+                <div class="border border-dashed border-marketo-border bg-gray-50 h-28 rounded-lg flex items-center justify-center overflow-hidden">
+                    <img id="modal-preview-img" src="" alt="Pratinjau Foto" class="hidden h-full w-full object-contain">
+                    <span id="modal-preview-placeholder" class="text-xs text-marketo-grayText">Silakan pilih atau tempel gambar</span>
+                </div>
+
+                <button onclick="saveModalImageEdit()" class="w-full bg-marketo-red hover:bg-marketo-redHover text-white font-extrabold py-2.5 rounded-lg shadow-lg text-xs transition active:scale-95">
+                    Simpan Perubahan Gambar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart Drawer -->
+    <div id="cart-drawer" class="fixed inset-y-0 right-0 w-full max-w-sm bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
+        <!-- Drawer Header -->
+        <div class="p-4 border-b border-marketo-border flex items-center justify-between bg-marketo-dark text-white">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-bag-shopping text-marketo-red text-base"></i>
+                <h3 class="font-extrabold text-sm">Keranjang Belanja Thrift</h3>
+            </div>
+            <button onclick="toggleCart()" class="text-gray-400 hover:text-white transition p-1" aria-label="Tutup Keranjang">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Drawer Body -->
+        <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3">
+            <!-- Rendered by JS -->
+        </div>
+
+        <!-- Drawer Footer -->
+        <div class="p-4 border-t border-marketo-border bg-gray-50 space-y-3.5">
+            <div class="space-y-1.5">
+                <div class="flex justify-between text-[11px] text-marketo-grayText">
+                    <span>Subtotal Barang:</span>
+                    <span id="cart-items-count">0 Pakaian</span>
+                </div>
+                <div class="flex justify-between text-[11px] text-marketo-grayText">
+                    <span>Pengiriman:</span>
+                    <span class="text-green-600 font-semibold">Gratis Ongkir (Promo)</span>
+                </div>
+                <hr class="border-marketo-border">
+                <div class="flex justify-between items-center font-black text-marketo-dark text-base">
+                    <span>TOTAL BAYAR:</span>
+                    <span id="cart-total-price" class="text-marketo-red">Rp 0</span>
+                </div>
+            </div>
+
+            <!-- WhatsApp Checkout Info -->
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[10px] text-amber-800 space-y-0.5">
+                <div class="font-bold"><i class="fa-brands fa-whatsapp text-green-600 mr-1 text-xs"></i> FORMAT CHECKOUT OTOMATIS:</div>
+                <p>Pesanan akan dirangkum rapi ke WhatsApp Admin kami (**089520146137**) untuk diproses kirim.</p>
+            </div>
+
+            <button onclick="checkoutToWhatsApp()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg shadow-lg shadow-green-200 transition duration-150 flex items-center justify-center gap-1.5 text-xs sm:text-sm active:scale-95">
+                <i class="fa-brands fa-whatsapp text-sm"></i>
+                <span>KIRIM PESANAN KE WHATSAPP</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Overlay Background -->
+    <div id="cart-overlay" onclick="toggleCart()" class="hidden fixed inset-0 bg-black/50 z-40 transition-opacity duration-300"></div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-marketo-dark text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2 border-l-4 border-marketo-red">
+        <span id="toast-icon" class="text-marketo-red"><i class="fa-solid fa-circle-check"></i></span>
+        <span id="toast-message">Perubahan Berhasil Disimpan!</span>
+    </div>
+
+    <!-- Footer -->
+    <footer id="tentang-kami" class="bg-marketo-dark text-white pt-12 pb-6 px-4 md:px-8">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 border-b border-gray-800 pb-8 mb-6">
+            <div class="space-y-3">
+                <a href="#" class="flex items-center gap-2 text-xl font-extrabold tracking-tight">
+                    <span class="bg-marketo-red text-white p-2 rounded-lg flex items-center justify-center">
+                        <i class="fa-solid fa-shirt text-sm"></i>
+                    </span>
+                    <span>Thrift<span class="text-marketo-red">Marketo.</span></span>
+                </a>
+                <p class="text-gray-400 text-xs leading-relaxed">
+                    Solusi pakaian thrift premium & vintage dengan brand internasional terlengkap. 100% higienis, bersih wangi, dan ramah lingkungan.
+                </p>
+                <div class="flex items-center gap-2.5 pt-1.5">
+                    <a href="#" class="w-7 h-7 rounded-full bg-gray-800 hover:bg-marketo-red flex items-center justify-center text-xs transition"><i class="fa-brands fa-instagram"></i></a>
+                    <a href="#" class="w-7 h-7 rounded-full bg-gray-800 hover:bg-marketo-red flex items-center justify-center text-xs transition"><i class="fa-brands fa-tiktok"></i></a>
+                    <a href="https://wa.me/6289520146137" target="_blank" class="w-7 h-7 rounded-full bg-gray-800 hover:bg-marketo-red flex items-center justify-center text-xs transition"><i class="fa-brands fa-whatsapp"></i></a>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <h4 class="font-extrabold text-xs uppercase tracking-wider text-marketo-red">Brand Populer</h4>
+                <ul class="space-y-1.5 text-xs text-gray-400">
+                    <li><a href="javascript:void(0)" onclick="setCategoryFilter('All')" class="hover:text-white transition">Adidas Vintage</a></li>
+                    <li><a href="javascript:void(0)" onclick="setCategoryFilter('All')" class="hover:text-white transition">Nike Retro</a></li>
+                    <li><a href="javascript:void(0)" onclick="setCategoryFilter('All')" class="hover:text-white transition">Polo Ralph Lauren</a></li>
+                    <li><a href="javascript:void(0)" onclick="setCategoryFilter('All')" class="hover:text-white transition">Champion Athletics</a></li>
+                    <li><a href="javascript:void(0)" onclick="setCategoryFilter('All')" class="hover:text-white transition">Dickies Workwear</a></li>
+                </ul>
+            </div>
+
+            <div class="space-y-3">
+                <h4 class="font-extrabold text-xs uppercase tracking-wider text-marketo-red">Belanja Aman</h4>
+                <ul class="space-y-1.5 text-xs text-gray-400">
+                    <li><a href="#" class="hover:text-white transition">Cara Pemesanan via WhatsApp</a></li>
+                    <li><a href="#" class="hover:text-white transition">Garansi Cuci Higienis</a></li>
+                    <li><a href="#" class="hover:text-white transition">Metode Pengiriman Ongkir</a></li>
+                    <li><a href="#" class="hover:text-white transition">Tanya Jawab (F.A.Q)</a></li>
+                </ul>
+            </div>
+
+            <div class="space-y-3">
+                <h4 class="font-extrabold text-xs uppercase tracking-wider text-marketo-red">Kontak & Toko</h4>
+                <p class="text-xs text-gray-400 leading-relaxed">
+                    <i class="fa-solid fa-location-dot text-marketo-red mr-1"></i> Sleman, D.I. Yogyakarta, Indonesia
+                </p>
+                <p class="text-xs text-gray-400">
+                    <i class="fa-solid fa-envelope text-marketo-red mr-1"></i> info@thriftmarketo.com
+                </p>
+                <p class="text-xs text-gray-400">
+                    <i class="fa-solid fa-phone text-marketo-red mr-1"></i> +62 895 2014 6137
+                </p>
+            </div>
+        </div>
+
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between text-[10px] text-gray-500 gap-3">
+            <div>
+                © 2026 ThriftMarketo. Terinspirasi oleh desain layout Marketo pada <span class="text-gray-400">IMG_20260624_212518.jpg</span>.
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="#" class="hover:text-white transition">Privacy Policy</a>
+                <a href="#" class="hover:text-white transition">Terms of Service</a>
+            </div>
+        </div>
+    </footer>
+
+
+    <script>
+        // Data Produk Bawaan
+        const DEFAULT_PRODUCTS = [
+            {
+                id: 1,
+                name: "Adidas Campus Vintage Red Sneaker",
+                brand: "Adidas",
+                category: "Footwear",
+                condition: "Sangat Bagus (9/10)",
+                size: "42 (26.5 cm)",
+                price: 200000,
+                originalPrice: 450000,
+                image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&q=80&w=400"
+            },
+            {
+                id: 2,
+                name: "Nike Retro Air Swoosh Hoodie",
+                brand: "Nike",
+                category: "Outerwear",
+                condition: "Like New (9.5/10)",
+                size: "L (P 68 x L 56)",
+                price: 185000,
+                originalPrice: 550000,
+                image: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&q=80&w=400"
+            },
+            {
+                id: 3,
+                name: "Levi's Denim Jacket Corduroy Collar",
+                brand: "Levi's",
+                category: "Outerwear",
+                condition: "Bagus (8/10)",
+                size: "XL (P 72 x L 60)",
+                price: 220000,
+                originalPrice: 750000,
+                image: "https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&q=80&w=400"
+            },
+            {
+                id: 4,
+                name: "Vintage Champion Tee Graphic Print",
+                brand: "Champion",
+                category: "T-Shirt",
+                condition: "Sangat Bagus (9/10)",
+                size: "M (P 65 x L 50)",
+                price: 95000,
+                originalPrice: 350000,
+                image: "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&q=80&w=400"
+            },
+            {
+                id: 5,
+                name: "Dickies 874 Original Fit Khaki Pants",
+                brand: "Dickies",
+                category: "Pants",
+                condition: "Like New (9.5/10)",
+                size: "Size 32 (P 100)",
+                price: 175000,
+                originalPrice: 600000,
+                image: "https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&q=80&w=400"
+            },
+            {
+                id: 6,
+                name: "Polo Ralph Lauren Striped Summer Shirt",
+                brand: "Ralph Lauren",
+                category: "T-Shirt",
+                condition: "Sangat Bagus (9/10)",
+                size: "L (P 70 x L 55)",
+                price: 110000,
+                originalPrice: 900000,
+                image: "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&q=80&w=400"
+            },
+            {
+                id: 7,
+                name: "North Face Mountain Guide Shell Jacket",
+                brand: "The North Face",
+                category: "Outerwear",
+                condition: "Like New (9.5/10)",
+                size: "M (P 68 x L 53)",
+                price: 290000,
+                originalPrice: 1500000,
+                image: "https://images.unsplash.com/photo-1508454972814-7f248bb5262a?auto=format&fit=crop&q=80&w=400"
+            },
+            {
+                id: 8,
+                name: "Converse All Star Vintage High-Top",
+                brand: "Converse",
+                category: "Footwear",
+                condition: "Bagus (8/10)",
+                size: "41 (26.0 cm)",
+                price: 130000,
+                originalPrice: 400000,
+                image: "https://images.unsplash.com/photo-1491553895911-0055eca6402d?auto=format&fit=crop&q=80&w=400"
+            }
+        ];
+
+        // Teks Bawaan Custom
+        const DEFAULT_TEXTS = {
+            hero_badge: "NEW ARRIVAL VINTAGE",
+            hero_title: `Thrift Premium <br><span class="text-marketo-red">Adidas Vintage</span>`,
+            hero_desc: "Dapatkan pakaian vintage eksklusif dari berbagai brand dunia. Diperiksa teliti dengan sanitasi 100% higienis, siap pakai, dan sangat terbatas!",
+            hero_price: "Rp. 200.000",
+            hero_bg_text: "THRIFT",
+            f1_title: "Free Delivery", f1_sub: "Mulai Rp 100k",
+            f2_title: "99% Feedback", f2_sub: "Pelanggan Puas",
+            f3_title: "30 Days Return", f3_sub: "Garansi Ukuran",
+            f4_title: "Secure Payment", f4_sub: "100% Aman",
+            f5_title: "24/7 Fast Support", f5_sub: "Admin Responsif",
+            promo1_badge: "CREWNECK SEASON", promo1_title: "The Ultimate Thrift", promo1_desc: "Semua Brand Retro Tersedia disini.", promo1_price: "Rp 125.000",
+            promo2_badge: "SNEAKERS MANIA", promo2_title: "Vintage Roadstars", promo2_desc: "Adidas, Nike, Puma pilihan terbaik.", promo2_price: "Rp 185.000",
+            catalog_title: "Most Popular Products",
+            catalog_sub: "Stok pakaian thrift premium eksklusif. Satu produk hanya tersedia satu ukuran!"
+        };
+
+        const DEFAULT_IMAGES = {
+            "img-hero": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&q=80&w=600",
+            "img-promo1": "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&q=80&w=200",
+            "img-promo2": "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?auto=format&fit=crop&q=80&w=200"
+        };
+
+        // State Global
+        let products = [];
+        let cart = [];
+        let customTexts = {};
+        let customImages = {};
+        let isEditMode = false;
+        let currentFilterCategory = "All";
+        let uploadedImageBase64 = "";
+
+        let targetImageElementId = "";
+        let targetProductImageId = null;
+
+        // FUNGSI STORAGE AMAN (Mencegah Crash di browser privasi tinggi/in-app)
+        function safeGetItem(key) {
+            try {
+                return localStorage.getItem(key);
+            } catch (e) {
+                console.warn("Storage access blocked by browser privacy settings:", e);
+                return null;
+            }
+        }
+
+        function safeSetItem(key, value) {
+            try {
+                localStorage.setItem(key, value);
+            } catch (e) {
+                console.warn("Could not save to storage due to browser sandbox limits:", e);
+            }
+        }
+
+        function safeRemoveItem(key) {
+            try {
+                localStorage.removeItem(key);
+            } catch (e) {
+                console.warn("Could not remove storage item:", e);
+            }
+        }
+
+        window.onload = function() {
+            try {
+                // Muat Teks dengan Penanganan Aman
+                const storedTexts = safeGetItem('thrift_custom_texts');
+                customTexts = storedTexts ? JSON.parse(storedTexts) : { ...DEFAULT_TEXTS };
+
+                // Muat Gambar
+                const storedImages = safeGetItem('thrift_custom_images');
+                customImages = storedImages ? JSON.parse(storedImages) : { ...DEFAULT_IMAGES };
+
+                // Muat Produk
+                const storedProducts = safeGetItem('thrift_products');
+                if (storedProducts) {
+                    products = JSON.parse(storedProducts);
+                } else {
+                    products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+                    safeSetItem('thrift_products', JSON.stringify(products));
+                }
+
+                // Muat Keranjang
+                const storedCart = safeGetItem('thrift_cart');
+                cart = storedCart ? JSON.parse(storedCart) : [];
+
+                // Muat Mode Edit
+                const storedEditMode = safeGetItem('thrift_edit_mode');
+                isEditMode = storedEditMode === 'true';
+
+                applyTextsAndImages();
+                renderProducts();
+                updateCartUI();
+                updateEditModeUI();
+            } catch (error) {
+                console.error("In-app browser storage restrictions detected. Loading defaults gracefully.", error);
+                // Fallback otomatis
+                products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+                customTexts = { ...DEFAULT_TEXTS };
+                customImages = { ...DEFAULT_IMAGES };
+                renderProducts();
+            }
+        }
+
+        // Terapkan Teks & Gambar
+        function applyTextsAndImages() {
+            Object.keys(customTexts).forEach(key => {
+                const element = document.querySelector(`[data-key="${key}"]`);
+                if (element) {
+                    element.innerHTML = customTexts[key];
+                }
+            });
+
+            Object.keys(customImages).forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.src = customImages[id];
+                }
+            });
+        }
+
+        // Aktifkan mode edit klik langsung
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            safeSetItem('thrift_edit_mode', isEditMode);
+            updateEditModeUI();
+            showToast(isEditMode ? "Mode Edit AKTIF! Ketuk langsung pada tulisan/gambar untuk mengganti." : "Mode Edit NON-AKTIF. Perubahan telah dikunci.");
+        }
+
+        function updateEditModeUI() {
+            const body = document.body;
+            const btn = document.getElementById('btn-toggle-edit');
+            const icon = document.getElementById('edit-toggle-icon');
+            const text = document.getElementById('edit-toggle-text');
+            const helper = document.getElementById('edit-helper-banner');
+
+            if (isEditMode) {
+                body.classList.add('edit-active');
+                btn.classList.replace('bg-marketo-red', 'bg-green-600');
+                btn.classList.replace('hover:bg-marketo-redHover', 'hover:bg-green-700');
+                icon.className = "fa-solid fa-toggle-on text-sm";
+                text.textContent = "SIMPAN PERUBAHAN";
+                if(helper) helper.classList.remove('hidden');
+            } else {
+                body.classList.remove('edit-active');
+                btn.classList.replace('bg-green-600', 'bg-marketo-red');
+                btn.classList.replace('hover:bg-green-700', 'hover:bg-marketo-redHover');
+                icon.className = "fa-solid fa-toggle-off text-sm";
+                text.textContent = "AKTIFKAN MODE EDIT KLIK";
+                if(helper) helper.classList.add('hidden');
+            }
+
+            const editableElements = document.querySelectorAll('[data-key]');
+            editableElements.forEach(el => {
+                el.setAttribute('contenteditable', isEditMode ? 'true' : 'false');
+            });
+
+            renderProducts();
+        }
+
+        function saveCustomText(key, value) {
+            customTexts[key] = value.trim();
+            safeSetItem('thrift_custom_texts', JSON.stringify(customTexts));
+            showToast("Teks berhasil diperbarui secara lokal!");
+        }
+
+        // Buka modal ganti gambar
+        function openImageEditModal(elementId, productId = null) {
+            if (!isEditMode) return;
+            
+            targetImageElementId = elementId;
+            targetProductImageId = productId;
+            
+            const modal = document.getElementById('image-edit-modal');
+            const preview = document.getElementById('modal-preview-img');
+            const placeholder = document.getElementById('modal-preview-placeholder');
+            const urlInput = document.getElementById('modal-image-url');
+            const fileInput = document.getElementById('modal-image-file');
+
+            urlInput.value = "";
+            fileInput.value = "";
+            uploadedImageBase64 = "";
+
+            let oldSrc = "";
+            if (productId) {
+                const prod = products.find(p => p.id === productId);
+                oldSrc = prod ? prod.image : "";
+            } else {
+                oldSrc = customImages[elementId] || document.getElementById(elementId).src;
+            }
+
+            if (oldSrc) {
+                preview.src = oldSrc;
+                preview.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+            } else {
+                preview.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeImageEditModal() {
+            document.getElementById('image-edit-modal').classList.add('hidden');
+        }
+
+        function previewModalImage(event) {
+            const file = event.target.files[0];
+            const preview = document.getElementById('modal-preview-img');
+            const placeholder = document.getElementById('modal-preview-placeholder');
+
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    uploadedImageBase64 = e.target.result;
+                    preview.src = uploadedImageBase64;
+                    preview.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function saveModalImageEdit() {
+            const urlInput = document.getElementById('modal-image-url').value;
+            let finalImageSrc = "";
+
+            if (uploadedImageBase64) {
+                finalImageSrc = uploadedImageBase64;
+            } else if (urlInput.trim()) {
+                finalImageSrc = urlInput.trim();
+            } else {
+                showToast("Silakan tentukan file atau paste link URL gambar.");
+                return;
+            }
+
+            if (targetProductImageId) {
+                const prodIndex = products.findIndex(p => p.id === targetProductImageId);
+                if (prodIndex !== -1) {
+                    products[prodIndex].image = finalImageSrc;
+                    safeSetItem('thrift_products', JSON.stringify(products));
+                    renderProducts();
+                }
+            } else {
+                customImages[targetImageElementId] = finalImageSrc;
+                safeSetItem('thrift_custom_images', JSON.stringify(customImages));
+                
+                const imgElement = document.getElementById(targetImageElementId);
+                if (imgElement) {
+                    imgElement.src = finalImageSrc;
+                }
+            }
+
+            closeImageEditModal();
+            showToast("Foto berhasil dimodifikasi secara live!");
+        }
+
+        function updateProductField(id, field, value) {
+            const prodIndex = products.findIndex(p => p.id === id);
+            if (prodIndex !== -1) {
+                let cleanValue = value.trim();
+                
+                if (field === 'price' || field === 'originalPrice') {
+                    const numString = cleanValue.replace(/[^0-9]/g, '');
+                    cleanValue = numString ? parseFloat(numString) : 0;
+                }
+
+                products[prodIndex][field] = cleanValue;
+                safeSetItem('thrift_products', JSON.stringify(products));
+                
+                const cartIndex = cart.findIndex(item => item.id === id);
+                if (cartIndex !== -1) {
+                    cart[cartIndex][field] = cleanValue;
+                    safeSetItem('thrift_cart', JSON.stringify(cart));
+                    updateCartUI();
+                }
+
+                showToast("Informasi barang diperbarui!");
+            }
+        }
+
+        function resetDefaultAll() {
+            if (confirm("Apakah Anda yakin ingin menyetel ulang semua data teks, foto, dan produk ke setelan pabrik website?")) {
+                safeRemoveItem('thrift_custom_texts');
+                safeRemoveItem('thrift_custom_images');
+                safeRemoveItem('thrift_products');
+                safeRemoveItem('thrift_edit_mode');
+                window.location.reload();
+            }
+        }
+
+        function formatRupiah(number) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(number);
+        }
+
+        // Render Katalog Produk
+        function renderProducts() {
+            const grid = document.getElementById('product-grid');
+            const emptyState = document.getElementById('empty-state');
+            const searchKeyword = document.getElementById('search-input').value.toLowerCase();
+            const searchCategory = document.getElementById('search-category').value;
+            
+            if(!grid) return;
+            grid.innerHTML = '';
+            
+            const filtered = products.filter(product => {
+                const matchesCategoryTab = (currentFilterCategory === 'All' || product.category === currentFilterCategory);
+                const matchesCategorySearch = (searchCategory === 'All' || product.category === searchCategory);
+                
+                const matchesKeyword = product.name.toLowerCase().includes(searchKeyword) || 
+                                       product.brand.toLowerCase().includes(searchKeyword) ||
+                                       product.category.toLowerCase().includes(searchKeyword);
+                
+                return matchesCategoryTab && matchesCategorySearch && matchesKeyword;
+            });
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                grid.classList.add('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                grid.classList.remove('hidden');
+
+                filtered.forEach(product => {
+                    const priceDiscount = product.originalPrice ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100) : 0;
+                    
+                    const card = document.createElement('div');
+                    card.className = "bg-white border border-marketo-border rounded-xl overflow-hidden shadow-sm hover:shadow-md transition duration-300 relative group flex flex-col justify-between";
+                    card.innerHTML = `
+                        <div class="relative">
+                            <!-- Badge Info (Discount / Condition) -->
+                            <div class="absolute top-2 left-2 z-10 flex flex-col gap-1 pointer-events-none">
+                                ${priceDiscount > 0 ? `<span class="bg-marketo-red text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded">${priceDiscount}% OFF</span>` : ''}
+                                <span class="bg-marketo-dark text-white text-[8px] font-bold px-1.5 py-0.5 rounded">${product.condition}</span>
+                            </div>
+
+                            <!-- Delete button (Mode Edit Only) -->
+                            ${isEditMode ? `
+                            <button onclick="deleteProduct(${product.id})" title="Hapus Produk" class="absolute top-2 right-2 z-20 bg-white hover:bg-marketo-red hover:text-white text-marketo-grayText w-6 h-6 rounded-full flex items-center justify-center shadow-md transition duration-150">
+                                <i class="fa-solid fa-trash-can text-[10px]"></i>
+                            </button>
+                            ` : ''}
+
+                            <!-- Product Image Area -->
+                            <div class="w-full aspect-square bg-gray-50 flex items-center justify-center overflow-hidden relative image-container">
+                                <img src="${product.image}" alt="${product.name}" class="w-full h-full object-cover group-hover:scale-102 transition duration-200"
+                                     onerror="this.src='https://placehold.co/400x400/D11F36/FFF?text=${encodeURIComponent(product.brand)}'">
+                                
+                                <div class="image-edit-overlay absolute inset-0 bg-black/60 flex flex-col items-center justify-center gap-1 cursor-pointer" onclick="openImageEditModal('', ${product.id})">
+                                    <span class="bg-marketo-red text-white p-2 rounded-full text-xs shadow-md"><i class="fa-solid fa-camera"></i></span>
+                                    <span class="text-white font-extrabold text-[9px] tracking-wide">Ganti Foto</span>
+                                </div>
+                            </div>
+
+                            <!-- Product Info -->
+                            <div class="p-2.5 sm:p-4 space-y-1">
+                                <span contenteditable="${isEditMode}" onblur="updateProductField(${product.id}, 'brand', this.innerText)" class="text-[9px] sm:text-[10px] text-marketo-grayText font-extrabold tracking-wider uppercase block outline-none">${product.brand}</span>
+                                <h4 contenteditable="${isEditMode}" onblur="updateProductField(${product.id}, 'name', this.innerText)" class="font-bold text-xs text-marketo-dark line-clamp-2 hover:text-marketo-red transition leading-tight h-8 outline-none">${product.name}</h4>
+                                
+                                <div class="text-[9px] sm:text-[10px] text-gray-400 font-semibold mt-1">
+                                    <span>Size: </span>
+                                    <span contenteditable="${isEditMode}" onblur="updateProductField(${product.id}, 'size', this.innerText)" class="font-bold text-marketo-dark outline-none">${product.size}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Price & CTA Area -->
+                        <div class="p-2.5 sm:p-4 pt-0 flex items-center justify-between gap-1.5 mt-1.5">
+                            <div class="min-w-0">
+                                ${product.originalPrice ? `
+                                <span class="text-[9px] text-marketo-grayText line-through block leading-none mb-0.5">
+                                    Rp <span contenteditable="${isEditMode}" onblur="updateProductField(${product.id}, 'originalPrice', this.innerText)" class="outline-none">${product.originalPrice}</span>
+                                </span>` : ''}
+                                <span class="font-extrabold text-xs sm:text-sm text-marketo-red block truncate">
+                                    Rp <span contenteditable="${isEditMode}" onblur="updateProductField(${product.id}, 'price', this.innerText)" class="outline-none">${product.price}</span>
+                                </span>
+                            </div>
+                            <button onclick="addToCart(${product.id})" class="bg-marketo-red hover:bg-marketo-redHover text-white w-7 sm:w-9 h-7 sm:h-9 rounded-lg flex items-center justify-center transition active:scale-90 shrink-0">
+                                <i class="fa-solid fa-cart-plus text-xs"></i>
+                            </button>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
+        }
+
+        // Kategori Filter Tab
+        function setCategoryFilter(category) {
+            currentFilterCategory = category;
+            
+            const tabs = document.querySelectorAll('.category-tab');
+            tabs.forEach(tab => {
+                if (tab.textContent.trim().toLowerCase() === category.toLowerCase() || 
+                    (category === 'All' && tab.textContent.trim() === 'All')) {
+                    tab.className = "category-tab active bg-marketo-red text-white text-[11px] font-bold px-3.5 py-1.5 rounded-full transition shadow-sm";
+                } else {
+                    tab.className = "category-tab bg-white text-marketo-dark border border-marketo-border hover:bg-marketo-lightBg text-[11px] font-bold px-3.5 py-1.5 rounded-full transition";
+                }
+            });
+
+            renderProducts();
+        }
+
+        function filterProducts() {
+            renderProducts();
+        }
+
+        function previewImageFile(event) {
+            const file = event.target.files[0];
+            const preview = document.getElementById('upload-preview');
+            const placeholder = document.getElementById('upload-preview-placeholder');
+
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    uploadedImageBase64 = e.target.result;
+                    preview.src = uploadedImageBase64;
+                    preview.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function handleProductUpload(event) {
+            event.preventDefault();
+
+            const name = document.getElementById('upload-name').value;
+            const brand = document.getElementById('upload-brand').value;
+            const category = document.getElementById('upload-category').value;
+            const condition = document.getElementById('upload-condition').value;
+            const size = document.getElementById('upload-size').value;
+            const price = parseFloat(document.getElementById('upload-price').value);
+            const originalPriceInput = document.getElementById('upload-original-price').value;
+            const originalPrice = originalPriceInput ? parseFloat(originalPriceInput) : null;
+            const urlImageInput = document.getElementById('upload-image-url').value;
+
+            let finalImage = "https://placehold.co/400x400/D11F36/FFF?text=" + encodeURIComponent(brand);
+            if (uploadedImageBase64) {
+                finalImage = uploadedImageBase64;
+            } else if (urlImageInput) {
+                finalImage = urlImageInput;
+            }
+
+            const newProduct = {
+                id: Date.now(),
+                name: name,
+                brand: brand,
+                category: category,
+                condition: condition,
+                size: size,
+                price: price,
+                originalPrice: originalPrice,
+                image: finalImage
+            };
+
+            products.unshift(newProduct);
+            safeSetItem('thrift_products', JSON.stringify(products));
+
+            document.getElementById('upload-form').reset();
+            document.getElementById('upload-preview').classList.add('hidden');
+            document.getElementById('upload-preview-placeholder').classList.remove('hidden');
+            uploadedImageBase64 = "";
+
+            renderProducts();
+            showToast("Produk baru berhasil dimasukkan ke katalog!");
+            toggleAdminPanel();
+            document.getElementById('katalog').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function deleteProduct(id) {
+            if (confirm("Apakah Anda yakin ingin menghapus pakaian ini dari etalase?")) {
+                products = products.filter(p => p.id !== id);
+                safeSetItem('thrift_products', JSON.stringify(products));
+                renderProducts();
+                showToast("Produk berhasil dihapus.");
+            }
+        }
+
+        function addToCart(productId) {
+            const product = products.find(p => p.id === productId);
+            if (!product) return;
+
+            const exist = cart.find(item => item.id === productId);
+            if (exist) {
+                showToast("Baju thrift ini sudah berada di keranjang!");
+                return;
+            }
+
+            cart.push({ ...product, quantity: 1 });
+            safeSetItem('thrift_cart', JSON.stringify(cart));
+            updateCartUI();
+            showToast(`🛒 ${product.name} dimasukkan!`);
+        }
+
+        function removeFromCart(id) {
+            cart = cart.filter(item => item.id !== id);
+            safeSetItem('thrift_cart', JSON.stringify(cart));
+            updateCartUI();
+            showToast("Barang dihapus dari keranjang.");
+        }
+
+        function updateCartUI() {
+            const cartItemsContainer = document.getElementById('cart-items');
+            const cartBadge = document.getElementById('cart-badge');
+            const cartBadgeMobile = document.getElementById('cart-badge-mobile');
+            const cartTotalPreview = document.getElementById('cart-total-preview');
+            const cartItemsCount = document.getElementById('cart-items-count');
+            const cartTotalPrice = document.getElementById('cart-total-price');
+
+            if(!cartItemsContainer) return;
+
+            const totalItems = cart.length;
+            const totalPrice = cart.reduce((acc, item) => acc + item.price, 0);
+
+            if(cartBadge) cartBadge.textContent = totalItems;
+            if(cartBadgeMobile) cartBadgeMobile.textContent = totalItems;
+            if(cartTotalPreview) cartTotalPreview.textContent = formatRupiah(totalPrice);
+            if(cartItemsCount) cartItemsCount.textContent = `${totalItems} Pakaian`;
+            if(cartTotalPrice) cartTotalPrice.textContent = formatRupiah(totalPrice);
+
+            cartItemsContainer.innerHTML = '';
+            
+            if (cart.length === 0) {
+                cartItemsContainer.innerHTML = `
+                    <div class="text-center py-12 text-marketo-grayText flex flex-col items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-basket-shopping text-3xl text-gray-200"></i>
+                        <p class="font-bold text-xs text-marketo-dark mt-1">Keranjang masih kosong</p>
+                        <p class="text-[10px]">Silakan cari produk pakaian terbaik Anda.</p>
+                    </div>
+                `;
+            } else {
+                cart.forEach(item => {
+                    const cartItemElement = document.createElement('div');
+                    cartItemElement.className = "flex items-center gap-2.5 bg-gray-50 p-2.5 rounded-lg border border-marketo-border relative group";
+                    cartItemElement.innerHTML = `
+                        <div class="w-12 h-12 bg-white rounded-lg overflow-hidden border border-marketo-border shrink-0 flex items-center justify-center">
+                            <img src="${item.image}" alt="${item.name}" class="w-full h-full object-cover">
+                        </div>
+                        <div class="flex-1 space-y-0.5 pr-5 min-w-0">
+                            <span class="text-[8px] font-bold text-marketo-red uppercase">${item.brand}</span>
+                            <h5 class="text-[11px] font-bold text-marketo-dark truncate leading-tight">${item.name}</h5>
+                            <div class="text-[9px] text-marketo-grayText flex gap-1.5">
+                                <span>Size: ${item.size}</span>
+                                <span>•</span>
+                                <span class="font-bold text-marketo-dark">${formatRupiah(item.price)}</span>
+                            </div>
+                        </div>
+                        <button onclick="removeFromCart(${item.id})" title="Hapus" class="absolute right-2 text-gray-300 hover:text-marketo-red transition p-1">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    `;
+                    cartItemsContainer.appendChild(cartItemElement);
+                });
+            }
+        }
+
+        function checkoutToWhatsApp() {
+            if (cart.length === 0) {
+                showToast("Keranjang belanjaan Anda kosong!");
+                return;
+            }
+
+            const targetPhone = "6289520146137";
+            let total = 0;
+            let productDetailsText = '';
+            
+            cart.forEach((item, index) => {
+                total += item.price;
+                productDetailsText += `${index + 1}. *${item.name}* (Size: ${item.size})\n   🏷️ Brand: ${item.brand}\n   💵 Harga: ${formatRupiah(item.price)}\n\n`;
+            });
+
+            const dateStr = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+            
+            const waMessage = `Halo ThriftMarketo! 🛍️\nSaya ingin memesan pakaian thrift premium hasil editan/pilihan saya berikut ini:\n\n` +
+                              `===========================\n` +
+                              `📝 *RINCIAN PESANAN KUSTOM:*\n` +
+                              `===========================\n` +
+                              `${productDetailsText}` +
+                              `===========================\n` +
+                              `💰 *TOTAL PEMBAYARAN:* *${formatRupiah(total)}*\n` +
+                              `🚚 *PENGIRIMAN:* Gratis Ongkir (Promo)\n` +
+                              `📅 *Tanggal:* ${dateStr}\n\n` +
+                              `Mohon segera diproses admin ya Min. Terima kasih! 🙏🏼`;
+
+            const encodedMessage = encodeURIComponent(waMessage);
+            const waUrl = `https://wa.me/${targetPhone}?text=${encodedMessage}`;
+            window.open(waUrl, '_blank');
+        }
+
+        // Toggles
+        function toggleCart() {
+            const drawer = document.getElementById('cart-drawer');
+            const overlay = document.getElementById('cart-overlay');
+            if (drawer && overlay) {
+                drawer.classList.toggle('translate-x-full');
+                overlay.classList.toggle('hidden');
+            }
+        }
+
+        function toggleAdminPanel() {
+            const panel = document.getElementById('admin-panel');
+            if (panel) {
+                panel.classList.toggle('hidden');
+                if(!panel.classList.contains('hidden')) {
+                    panel.scrollIntoView({ behavior: 'smooth' });
+                }
+            }
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            if(menu) menu.classList.toggle('hidden');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msgSpan = document.getElementById('toast-message');
+            
+            if(!toast || !msgSpan) return;
+            msgSpan.textContent = message;
+            
+            toast.classList.remove('opacity-0', 'translate-y-20');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-20');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
